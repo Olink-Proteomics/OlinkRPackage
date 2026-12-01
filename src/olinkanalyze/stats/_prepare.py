@@ -77,17 +77,7 @@ def prepare_stat_work(
             )
             work = work.loc[~missing_pair]
 
-    if isinstance(work[variable].dtype, pd.CategoricalDtype):
-        levels = [level for level in work[variable].cat.categories if level in set(work[variable])]
-    else:
-        if not pd.api.types.is_string_dtype(work[variable]) and work[variable].dtype != object:
-            raise TypeError(
-                f"The grouping variable {variable} is neither factor nor character. "
-                "Only character and factor variable types allowed."
-            )
-        LOGGER.info("Variable converted from character to factor: %s", variable)
-        levels = sorted(work[variable].dropna().astype(str).unique().tolist())
-        work[variable] = pd.Categorical(work[variable].astype(str), categories=levels)
+    work, levels = restrict_variable_levels(work, variable)
 
     if exact_levels is not None and len(levels) != exact_levels:
         raise ValueError(
@@ -100,7 +90,12 @@ def prepare_stat_work(
             f"Your factor has {len(levels)} levels."
         )
 
-    n_bad = work.groupby(sample_col, dropna=False, sort=False)[variable].nunique(dropna=True).gt(1).sum()
+    n_bad = (
+        work.groupby(sample_col, dropna=False, sort=False, observed=True)[variable]
+        .nunique(dropna=True)
+        .gt(1)
+        .sum()
+    )
     if n_bad:
         raise ValueError(
             f"There are {int(n_bad)} samples that do not have a unique level "
@@ -109,13 +104,7 @@ def prepare_stat_work(
 
     assay_na = set(check_log.get("assay_na") or [])
     tested = work.loc[~work[oid_col].isin(assay_na)]
-    level_na = (
-        tested[quant_col]
-        .isna()
-        .groupby([tested[oid_col], tested[variable]], dropna=False, sort=False)
-        .all()
-    )
-    skip_assays = set(level_na[level_na].index.get_level_values(oid_col).astype(str))
+    skip_assays = assays_all_na_in_a_level(tested, oid_col, variable, quant_col)
     if skip_assays:
         warnings.warn(
             "The assays "
@@ -144,7 +133,7 @@ def prepare_stat_work(
 
 
 def assay_meta(work: StatWork) -> pd.DataFrame:
-    return work.work.groupby(work.oid_col, sort=False, dropna=False).agg(
+    return work.work.groupby(work.oid_col, sort=False, dropna=False, observed=True).agg(
         Assay=(work.assay_col, "first"),
         UniProt=(work.uniprot_col, "first"),
         Panel=(work.panel_col, "first"),
@@ -169,5 +158,41 @@ def wide_by_level(work: StatWork) -> tuple[pd.DataFrame, pd.Series]:
         aggfunc="mean",
         observed=True,
     )
-    sample_level = work.work.groupby(work.sample_col, sort=False, dropna=False)[work.variable].first()
+    sample_level = work.work.groupby(work.sample_col, sort=False, dropna=False, observed=True)[
+        work.variable
+    ].first()
     return wide, sample_level.reindex(wide.columns)
+
+
+def restrict_variable_levels(work: pd.DataFrame, variable: str) -> tuple[pd.DataFrame, list]:
+    if isinstance(work[variable].dtype, pd.CategoricalDtype):
+        work[variable] = work[variable].cat.remove_unused_categories()
+        return work, [level for level in work[variable].cat.categories if pd.notna(level)]
+    if not pd.api.types.is_string_dtype(work[variable]) and work[variable].dtype != object:
+        raise TypeError(
+            f"The grouping variable {variable} is neither factor nor character. "
+            "Only character and factor variable types allowed."
+        )
+    LOGGER.info("Variable converted from character to factor: %s", variable)
+    levels = sorted(work[variable].dropna().astype(str).unique().tolist())
+    work[variable] = pd.Categorical(work[variable].astype(str), categories=levels)
+    return work, levels
+
+
+def assays_all_na_in_a_level(
+    df: pd.DataFrame,
+    oid_col: str,
+    variable: str,
+    quant_col: str,
+) -> set[str]:
+    """OlinkIDs whose quantification is entirely missing in at least one factor level."""
+    grouped = (
+        df[quant_col]
+        .isna()
+        .groupby([df[oid_col], df[variable]], dropna=False, sort=False, observed=True)
+        .all()
+    )
+    flagged = grouped.fillna(False).astype(bool)
+    if not flagged.to_numpy().any():
+        return set()
+    return set(flagged.index[flagged.to_numpy()].get_level_values(oid_col).astype(str))

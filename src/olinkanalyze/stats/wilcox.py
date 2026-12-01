@@ -36,7 +36,9 @@ def olink_wilcox(
         LOGGER.info("Wilcoxon signed-rank test is performed on %s - %s.", level1, level2)
         pair_counts = (
             prepared.work.dropna(subset=[prepared.variable])
-            .groupby([prepared.oid_col, pair_id], dropna=False, sort=False)[prepared.sample_col]
+            .groupby([prepared.oid_col, pair_id], dropna=False, sort=False, observed=True)[
+                prepared.sample_col
+            ]
             .nunique()
         )
         too_many = pair_counts[pair_counts > 2]

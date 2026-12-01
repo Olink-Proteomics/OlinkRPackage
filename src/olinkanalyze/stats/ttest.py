@@ -12,6 +12,7 @@ from statsmodels.stats.multitest import multipletests
 
 from olinkanalyze._constants import OLINK_ID_PATTERN
 from olinkanalyze._utils import LOGGER, col, get_check_log, require_dataframe
+from olinkanalyze.stats._prepare import assays_all_na_in_a_level, restrict_variable_levels
 
 
 def olink_ttest(
@@ -69,24 +70,19 @@ def olink_ttest(
             )
             work = work.loc[~missing_pair]
 
-    if isinstance(work[variable].dtype, pd.CategoricalDtype):
-        levels = [level for level in work[variable].cat.categories if level in set(work[variable])]
-    else:
-        if not pd.api.types.is_string_dtype(work[variable]) and work[variable].dtype != object:
-            raise TypeError(
-                f"The grouping variable {variable} is neither factor nor character. "
-                "Only character and factor variable types allowed."
-            )
-        LOGGER.info("Variable converted from character to factor: %s", variable)
-        levels = sorted(work[variable].dropna().astype(str).unique().tolist())
-        work[variable] = pd.Categorical(work[variable].astype(str), categories=levels)
+    work, levels = restrict_variable_levels(work, variable)
 
     if len(levels) != 2:
         raise ValueError(
             f"The number of levels in the factor needs to be 2. Your factor has {len(levels)} levels."
         )
 
-    n_bad = work.groupby(sample_col, dropna=False, sort=False)[variable].nunique(dropna=True).gt(1).sum()
+    n_bad = (
+        work.groupby(sample_col, dropna=False, sort=False, observed=True)[variable]
+        .nunique(dropna=True)
+        .gt(1)
+        .sum()
+    )
     if n_bad:
         raise ValueError(
             f"There are {int(n_bad)} samples that do not have a unique level "
@@ -95,13 +91,7 @@ def olink_ttest(
 
     assay_na = set(check_log.get("assay_na") or [])
     tested = work.loc[~work[oid_col].isin(assay_na)]
-    level_na = (
-        tested[quant_col]
-        .isna()
-        .groupby([tested[oid_col], tested[variable]], dropna=False, sort=False)
-        .all()
-    )
-    skip_assays = set(level_na[level_na].index.get_level_values(oid_col).astype(str))
+    skip_assays = assays_all_na_in_a_level(tested, oid_col, variable, quant_col)
     if skip_assays:
         warnings.warn(
             "The assays "
@@ -135,7 +125,7 @@ def olink_ttest(
         LOGGER.info("Paired t-test is performed on %s - %s.", level1, level2)
         pair_counts = (
             work.dropna(subset=[variable])
-            .groupby([oid_col, pair_id], dropna=False, sort=False)[sample_col]
+            .groupby([oid_col, pair_id], dropna=False, sort=False, observed=True)[sample_col]
             .nunique()
         )
         too_many = pair_counts[pair_counts > 2]
@@ -176,7 +166,7 @@ def _assay_meta(
     uniprot_col: str,
     panel_col: str,
 ) -> pd.DataFrame:
-    return work.groupby(oid_col, sort=False, dropna=False).agg(
+    return work.groupby(oid_col, sort=False, dropna=False, observed=True).agg(
         Assay=(assay_col, "first"),
         UniProt=(uniprot_col, "first"),
         Panel=(panel_col, "first"),
@@ -248,7 +238,7 @@ def _welch_matrix(
         aggfunc="mean",
         observed=True,
     )
-    sample_level = work.groupby(sample_col, sort=False, dropna=False)[variable].first()
+    sample_level = work.groupby(sample_col, sort=False, dropna=False, observed=True)[variable].first()
     aligned = sample_level.reindex(wide.columns)
     x1 = wide.loc[:, aligned.astype(str) == str(level1)].to_numpy(dtype=float, copy=False)
     x2 = wide.loc[:, aligned.astype(str) == str(level2)].to_numpy(dtype=float, copy=False)
