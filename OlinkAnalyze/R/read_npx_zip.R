@@ -68,9 +68,6 @@ read_npx_zip <- function(file,
                      error = TRUE)
 
   # **** Prep ****
-  validate_npx_zip(zip_file = file)
-
-  
 
   # tryCatch in case reading the zip file fails
   tryCatch(
@@ -80,7 +77,6 @@ read_npx_zip <- function(file,
         zipfile = file
       )
 
-      
     }, error = function(msg) {
 
       cli::cli_abort( # nolint: return_linter
@@ -96,8 +92,15 @@ read_npx_zip <- function(file,
     }
   )
 
+  zip_file <- zip::zip_list(zipfile = file)
+  validate_npx_zip(file = zip_file)
+
   # check contents of the compressed file
   # keep all files but the README.txt
+  compressed_file_contents <- utils::unzip(
+    zipfile = file,
+    list = TRUE
+  )
   compressed_file_contents <- compressed_file_contents |>
     dplyr::filter(
       !(.data[["Name"]] %in% .env[[".ignore_files"]])
@@ -446,45 +449,41 @@ check_checksum <- function(checksum_file,
   }
 
 }
-validate_npx_zip <- function(zip_file) {
-  entries <- zip::zip_list(zip_file)
-  names <- entries$filename
+validate_npx_zip <- function(file) {
 
-  if (anyNA(names) || any(!nzchar(names))) {
-    stop("ZIP contains an empty or unreadable entry name.")
+  files <- file$filename
+  types <- file$type
+
+
+  if (anyNA(files) || any(!nzchar(files))) {
+    cli::cli_abort("Zip file contains an empty or unreadable entry name.")
   }
 
-  # ZIP entry paths should use forward slashes.
-  if (any(grepl("\\", names, fixed = TRUE))) {
-    stop("ZIP contains an entry with a backslash in its name.")
+  # Zip file entry paths should use forward slashes.
+  if (any(grepl("\\", files, fixed = TRUE))) {
+    cli::cli_abort("Zip file contains an entry with a backslash in its name.")
   }
 
   # Reject absolute paths and Windows drive or alternate-stream syntax.
-  if (any(startsWith(names, "/")) ||
-      any(grepl(":", names, fixed = TRUE))) {
-    stop("ZIP contains an absolute or unsafe entry path.")
+  if (any(startsWith(files, "/")) ||
+        any(grepl(":", files, fixed = TRUE))) {
+    cli::cli_abort("Zip file contains an absolute or unsafe entry path.")
   }
 
   # Match '..' as a complete component, not as part of a filename.
-  components <- strsplit(names, "/", fixed = TRUE)
+  components <- strsplit(files, "/", fixed = TRUE)
   if (any(vapply(components, function(x) any(x == ".."), logical(1)))) {
-    stop("ZIP contains an entry that refers to a parent directory.")
+    cli::cli_abort("Zip file contains a reference to a parent directory.")
   }
 
-  if (anyNA(entries$type) ||
-      any(!entries$type %in% c("file", "directory"))) {
-    stop("ZIP contains a symlink or another unsupported entry type.")
+  if (anyNA(types) ||
+        any(!types %in% c("file", "directory"))) {
+    cli::cli_abort("Zip file contains a symlink or unsupported entry type.")
   }
 
   # Compare case-insensitively for safer behavior on Windows.
-  if (anyDuplicated(tolower(names))) {
-    stop("ZIP contains duplicate entry names.")
+  if (anyDuplicated(tolower(files))) {
+    cli::cli_abort("Zip file contains duplicate entry names.")
   }
-
-  file_names <- names[entries$type == "file"]
-  if (anyDuplicated(tolower(basename(file_names)))) {
-    stop("ZIP contains files with duplicate names.")
-  }
-
-  invisible(entries)
+  return(NULL)
 }
