@@ -449,6 +449,14 @@ check_checksum <- function(checksum_file,
   }
 
 }
+
+#' Validates zip file context to ensure it is safe to extract and read.
+#'
+#' @param file zip file contents from zip::zip_list()
+#'
+#' @returns `NULL` (used for error messages)
+#'
+#' @keywords internal
 validate_npx_zip <- function(file) {
 
   files <- file$filename
