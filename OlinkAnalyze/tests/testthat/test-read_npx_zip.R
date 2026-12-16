@@ -64,7 +64,7 @@ test_that(
 # Note that if NPX is missing then a relevant error is thrown from the
 # get_npx_from_zip function
 test_that(
-  "read NPX zip - no checsum or NPX file",
+  "read NPX zip - no checksum or NPX file",
   {
     skip_if_not_installed("zip")
 
@@ -1445,9 +1445,9 @@ test_that(
 # Test get_npx_file for slightly different inputs. Specifically,
 # checking for all combos of checksum file and NPX file
 test_checksum_npx_combo <- function(c_file, n_file) {
-  test_that(
+  testthat::test_that(
     paste("Testing get NPX file from zip with:", c_file, "and", n_file), {
-      expect_equal(
+      testthat::expect_equal(
         object = get_npx_file(files = c(c_file, n_file)),
         expected = n_file
       )
@@ -1477,9 +1477,9 @@ rm(test_checksum_npx_combo)
 # Test get_npx_file for slightly different inputs. Specifically,
 # checking for all NPX files.
 test_npx_input <- function(n_file) {
-  test_that(
+  testthat::test_that(
     paste("Testing get NPX file from zip with:", n_file), {
-      expect_equal(
+      testthat::expect_equal(
         object = get_npx_file(files = n_file),
         expected = n_file
       )
@@ -1618,4 +1618,65 @@ test_that(
       regexp = "The compressed file contains another compressed file:"
     )
   }
+)
+
+test_that("validate_npx_zip catches bad files", {
+  skip_if_not_installed("zip")
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = c("file1", ""),
+                        type = c("file", "file"))
+    ),
+    regexp = "an empty or unreadable entry name."
+  )
+
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = "\\test.zip",
+                        type = "file")
+    ),
+    regexp = "a backslash in its name."
+  )
+
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = "::badfile.zip",
+                        type = "file")
+    ),
+    regexp = "an absolute or unsafe entry path."
+  )
+
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = "../test.zip",
+                        type = "file")
+    ),
+    regexp = "reference to a parent directory."
+  )
+
+
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = c("file1", "File1"),
+                        type = "file")
+    ),
+    regexp = "duplicate entry names."
+  )
+
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = c("file1.csv", "file1.csv"),
+                        type = "file")
+    ),
+    regexp = "duplicate entry names."
+  )
+
+  expect_error(
+    object = validate_npx_zip(
+      file = data.frame(filename = c("file1.csv"),
+                        type = "symlink")
+    ),
+    regexp = "unsupported entry type."
+  )
+}
 )

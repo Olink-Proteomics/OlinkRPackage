@@ -73,9 +73,8 @@ read_npx_zip <- function(file,
   tryCatch(
     {
 
-      compressed_file_contents <- utils::unzip(
-        zipfile = file,
-        list = TRUE
+      compressed_file_contents <- zip::zip_list(
+        zipfile = file
       )
 
     }, error = function(msg) {
@@ -93,8 +92,15 @@ read_npx_zip <- function(file,
     }
   )
 
+  zip_file <- zip::zip_list(zipfile = file)
+  validate_npx_zip(file = zip_file)
+
   # check contents of the compressed file
   # keep all files but the README.txt
+  compressed_file_contents <- utils::unzip(
+    zipfile = file,
+    list = TRUE
+  )
   compressed_file_contents <- compressed_file_contents |>
     dplyr::filter(
       !(.data[["Name"]] %in% .env[[".ignore_files"]])
@@ -442,4 +448,50 @@ check_checksum <- function(checksum_file,
 
   }
 
+}
+
+#' Validates zip file context to ensure it is safe to extract and read.
+#'
+#' @param file zip file contents from zip::zip_list()
+#'
+#' @returns `NULL` (used for error messages)
+#'
+#' @keywords internal
+validate_npx_zip <- function(file) {
+
+  files <- file$filename
+  types <- file$type
+
+
+  if (anyNA(files) || any(!nzchar(files))) {
+    cli::cli_abort("Zip file contains an empty or unreadable entry name.")
+  }
+
+  # Zip file entry paths should use forward slashes.
+  if (any(grepl("\\", files, fixed = TRUE))) {
+    cli::cli_abort("Zip file contains an entry with a backslash in its name.")
+  }
+
+  # Reject absolute paths and Windows drive or alternate-stream syntax.
+  if (any(startsWith(files, "/")) ||
+        any(grepl(":", files, fixed = TRUE))) {
+    cli::cli_abort("Zip file contains an absolute or unsafe entry path.")
+  }
+
+  # Match '..' as a complete component, not as part of a filename.
+  components <- strsplit(files, "/", fixed = TRUE)
+  if (any(vapply(components, function(x) any(x == ".."), logical(1)))) {
+    cli::cli_abort("Zip file contains a reference to a parent directory.")
+  }
+
+  if (anyNA(types) ||
+        any(!types %in% c("file", "directory"))) {
+    cli::cli_abort("Zip file contains a symlink or unsupported entry type.")
+  }
+
+  # Compare case-insensitively for safer behavior on Windows.
+  if (anyDuplicated(tolower(files))) {
+    cli::cli_abort("Zip file contains duplicate entry names.")
+  }
+  return(NULL)
 }
