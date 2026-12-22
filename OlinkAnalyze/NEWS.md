@@ -4,7 +4,32 @@ editor_options:
   markdown: 
     wrap: 72
 ---
+# Olink Analyze 5.2.0
+- Update to read_npx_zip to ensure zip contents are as expected (@kathy-nevola, #796)
+
 # Olink Analyze 5.1.0
+## Features
+
+- Update Vignette; Improve documentation and comments for NPX functions @klevdiamanti (#786)
+- QC Warning summary function @klevdiamanti (#781)
+- Add `update_check_log` function and improve documentation @klevdiamanti (#785)
+- Improve error message clarity for cells A1 and B1 @klevdiamanti (#782)
+- Update JSON handling with bash `jq` instead of external repo dependency @klevdiamanti (#771)
+- Refactor column access and improve linting and test coverage @klevdiamanti (#784)
+- Enable test coverage on push events @klevdiamanti (#777)
+- Add and configure Dependabot with testing and scheduling @klevdiamanti (#772)
+- Enhance Olink dataset handling with check\_log integration @klevdiamanti (#765)
+
+## Bug fixes
+
+- Replace legacy `.Dim` with `dim` @klevdiamanti (#783)
+- Fix grammar of error message @klevdiamanti (#780)
+- Update reference results to accommodate `rstatix` v1.0.0 updates @klevdiamanti (#774)
+- Improve logic on discerning between long and wide format files @klevdiamanti (#773)
+
+## Documentation
+
+- updates to news for release 5.1 @kathy-nevola (#787)
 
 ## Minor Changes
 
@@ -19,6 +44,28 @@ editor_options:
 - refactoring of check_npx to use list-style subsetting (@klevdiamanti, #784)
 - Update tests to accommodate updated precision of adjusted p-values in `rstatix v1.0.0` (@klevdiamanti, #774 )
 - Swap the legacy `.Dim` for the newer `dim` argument in the function `structure()` (@klevdiamanti, #783)
+## Features
+
+- Update Vignette; Improve documentation and comments for NPX functions @klevdiamanti (#786)
+- QC Warning summary function @klevdiamanti (#781)
+- Add `update_check_log` function and improve documentation @klevdiamanti (#785)
+- Improve error message clarity for cells A1 and B1 @klevdiamanti (#782)
+- Update JSON handling with bash `jq` instead of external repo dependency @klevdiamanti (#771)
+- Refactor column access and improve linting and test coverage @klevdiamanti (#784)
+- Enable test coverage on push events @klevdiamanti (#777)
+- Add and configure Dependabot with testing and scheduling @klevdiamanti (#772)
+- Enhance Olink dataset handling with check\_log integration @klevdiamanti (#765)
+
+## Bug fixes
+
+- Replace legacy `.Dim` with `dim` @klevdiamanti (#783)
+- Fix grammar of error message @klevdiamanti (#780)
+- Update reference results to accommodate `rstatix` v1.0.0 updates @klevdiamanti (#774)
+- Improve logic on discerning between long and wide format files @klevdiamanti (#773)
+
+## Documentation
+
+- updates to news for release 5.1 @kathy-nevola (#787)
 
 # Olink Analyze 5.0.2
 
