@@ -1,6 +1,7 @@
 ## Release Summary
 
-This release includes a new S3 object and ArrowObject that facilitate data handling, and minor bug fixes from Olink Analyze 5.0.2.
+This release adds checks for zip file contents to prevent reading malicious files/zip slips. 
+
 ## R CMD check results
 
 There were no ERRORs, WARNINGs, or NOTEs.
