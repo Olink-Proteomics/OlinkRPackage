@@ -92,8 +92,7 @@ read_npx_zip <- function(file,
     }
   )
 
-  zip_file <- zip::zip_list(zipfile = file)
-  validate_npx_zip(file = zip_file)
+  validate_npx_zip(file = compressed_file_contents)
 
   # check contents of the compressed file
   # keep all files but the README.txt
@@ -457,6 +456,7 @@ check_checksum <- function(checksum_file,
 #' @returns `NULL` (used for error messages)
 #'
 #' @keywords internal
+#' @noRd
 validate_npx_zip <- function(file) {
 
   files <- file$filename
